@@ -38,7 +38,6 @@ def render_set(model_path, name, iteration, views, gaussians, pipeline, backgrou
         rendering = render(view, gaussians, pipeline, background, use_trained_exp=train_test_exp, separate_sh=separate_sh)["render"]
         gt = view.original_image[0:3, :, :]
 
-        # 使用传入的局部变量 train_test_exp，兼顾你自己的模型与缺失该属性的官方模型
         if train_test_exp:
             rendering = rendering[..., rendering.shape[-1] // 2:]
             gt = gt[..., gt.shape[-1] // 2:]
@@ -54,7 +53,7 @@ def render_sets(dataset : ModelParams, iteration : int, pipeline : PipelineParam
         bg_color = [1,1,1] if dataset.white_background else [0, 0, 0]
         background = torch.tensor(bg_color, dtype=torch.float32, device="cuda")
 
-        # 安全获取 train_test_exp：如果存在且为你自己训练的值就用，不存在则默认为 False
+        # 安全获取 train_test_exp
         train_test_exp = getattr(dataset, "train_test_exp", False)
 
         if not skip_train:
