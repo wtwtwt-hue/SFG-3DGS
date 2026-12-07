@@ -41,7 +41,7 @@ except ImportError:
 
 
 # ==============================================================================
-# 1. 精细化 SF-Mask (无下采样、3x3 局部微方差、98% 分位数截断归一化)
+# 1.  SF-Mask 
 # ==============================================================================
 def compute_spatial_frequency_mask(img, cutoff_ratio=0.06, power_factor=1.5):
     """
@@ -50,11 +50,11 @@ def compute_spatial_frequency_mask(img, cutoff_ratio=0.06, power_factor=1.5):
     - 引入 98% 分位数截断归一化，规避孤立镜面高光拉爆极值导致暗部叶片显著性归零。
     """
     with torch.no_grad():
-        # 1. 灰度转换
+        # 灰度转换
         gray = 0.2989 * img[0] + 0.5870 * img[1] + 0.1140 * img[2]
         h, w = gray.shape
 
-        # 2. 频域高通滤波 (高斯衰减)
+        # 频域高通滤波 (高斯衰减)
         fft_shift = torch.fft.fftshift(torch.fft.fft2(gray))
         center_h, center_w = h // 2, w // 2
         Y, X = torch.meshgrid(
@@ -67,7 +67,7 @@ def compute_spatial_frequency_mask(img, cutoff_ratio=0.06, power_factor=1.5):
         high_pass = 1.0 - torch.exp(-(dist ** 2) / (2 * (d0 ** 2)))
         high_freq = torch.fft.ifft2(torch.fft.ifftshift(fft_shift * high_pass)).real.abs()
 
-        # 3. 空域微细局部方差 (精细 3x3 窗口)
+        # 空域微细局部方差 
         pad = 1
         gray_4d = gray.view(1, 1, h, w)
         kernel = torch.ones((1, 1, 3, 3), device=img.device) / 9.0
@@ -76,19 +76,19 @@ def compute_spatial_frequency_mask(img, cutoff_ratio=0.06, power_factor=1.5):
         local_var = (local_sq_mean - local_mean ** 2).clamp(min=1e-6)
         spatial_edge = torch.sqrt(local_var).squeeze()
 
-        # 4. 稳健 98% 分位数截断归一化
+        # 98% 分位数截断归一化
         hf_q = torch.quantile(high_freq, 0.98)
         se_q = torch.quantile(spatial_edge, 0.98)
         hf_norm = (high_freq / (hf_q + 1e-6)).clamp(0, 1)
         se_norm = (spatial_edge / (se_q + 1e-6)).clamp(0, 1)
 
-        # 5. 非线性加权融合
+
         fused_mask = 0.5 * (hf_norm ** power_factor) + 0.5 * se_norm
         return fused_mask.clamp(0, 1)
 
 
 # ==============================================================================
-# 2. 单目深度几何损失 (平坦区鲁棒对齐 + 高频边缘硬截断)
+# 2. 单目深度
 # ==============================================================================
 def compute_multiscale_depth_loss(rendered_depth, depth_gt, sf_mask=None, scales=[1.0, 0.5], edge_threshold=0.18):
     """
@@ -299,7 +299,7 @@ def training(dataset, opt, pipe, testing_iterations, saving_iterations, checkpoi
         if iteration % 1000 == 0:
             gaussians.oneupSHdegree()
 
-        # 严格单视角采样 (对齐原生 3DGS 训练步态)
+        # 严格单视角采样 
         if not viewpoint_stack:
             viewpoint_stack = scene.getTrainCameras().copy()
         viewpoint_cam = viewpoint_stack.pop(torch.randint(0, len(viewpoint_stack), (1,)).item())
@@ -319,7 +319,7 @@ def training(dataset, opt, pipe, testing_iterations, saving_iterations, checkpoi
         rendered_depth = render_pkg.get("depth", None)
         gt_image = viewpoint_cam.original_image.cuda()
 
-        # ---------------- 1. 光度损失 ----------------
+        # ---------------- 光度损失 ----------------
         if getattr(args, 'use_edge_weight', False) and hasattr(viewpoint_cam, 'base_edge_mask') and viewpoint_cam.base_edge_mask is not None:
             edge_progress = min(1.0, iteration / opt.iterations)
             current_multiplier = 1.5 * (1.0 - edge_progress)
@@ -331,7 +331,7 @@ def training(dataset, opt, pipe, testing_iterations, saving_iterations, checkpoi
 
         loss_rgb = (1.0 - opt.lambda_dssim) * Ll1 + opt.lambda_dssim * (1.0 - fast_ssim(image, gt_image))
 
-        # ---------------- 2. 单目深度几何损失 (延迟介入 + 硬截断) ----------------
+        # ---------------- 单目深度几何损失 ----------------
         loss_depth = torch.tensor(0.0, device="cuda")
         is_depth_active = False
         if getattr(args, 'use_depth_loss', False) and iteration >= getattr(args, 'depth_start_iter', 3000):
@@ -348,7 +348,7 @@ def training(dataset, opt, pipe, testing_iterations, saving_iterations, checkpoi
                     edge_threshold=getattr(args, 'depth_edge_threshold', 0.18)
                 )
 
-        # ---------------- 3. 尺度感知球谐正则 (Scale-Aware SH Regularization) ----------------
+        # ---------------- 尺度感知球谐正则  ----------------
         sh_start_step = getattr(args, 'sh_reg_start_iter', 20000)
         sh_reg_loss = torch.tensor(0.0, device="cuda")
         if getattr(args, 'use_low_freq_sh_reg', False) and iteration > sh_start_step:
@@ -357,7 +357,7 @@ def training(dataset, opt, pipe, testing_iterations, saving_iterations, checkpoi
             is_large_gaussian = max_gaussian_scales > rel_scale_thresh
             is_low_saliency = gaussians.max_saliency < getattr(args, 'sh_saliency_thresh', 0.2)
             
-            # 仅对背景大斑块高斯施加正则，细小高斯（叶片/高光）完全豁免
+            # 仅对背景大斑块高斯施加正则
             sh_target_mask = is_large_gaussian & is_low_saliency
             sh_reg_loss = gaussians.compute_sh_regularization_loss_with_mask(
                 lambda_sh_reg=getattr(args, 'lambda_sh_reg', 1e-5),
@@ -372,14 +372,14 @@ def training(dataset, opt, pipe, testing_iterations, saving_iterations, checkpoi
 
         loss.backward()
 
-        # 球谐梯度抑制 (同样基于尺度与显著性筛选)
+        # 球谐梯度抑制 
         if getattr(args, 'use_low_freq_sh_reg', False) and iteration > sh_start_step:
             gaussians.apply_sh_grad_decay_with_mask(
                 target_mask=sh_target_mask,
                 grad_decay=getattr(args, 'sh_grad_decay', 0.3)
             )
 
-        # ---------------- 4. 视角显著性反投影累积 ----------------
+        # ---------------- 视角显著性反投影累积 ----------------
         need_saliency = (
             getattr(args, 'use_saliency_regrowth', False)
             or getattr(args, 'use_low_freq_sh_reg', False)
@@ -430,7 +430,7 @@ def training(dataset, opt, pipe, testing_iterations, saving_iterations, checkpoi
                 print(f"\n[ITER {iteration}] Saving Gaussians")
                 scene.save(iteration)
 
-            # ---------------- 5. 有界自适应致密化与剪枝 ----------------
+            # ---------------- 有界自适应致密化与剪枝 ----------------
             if iteration < opt.densify_until_iter:
                 gaussians.max_radii2D[visibility_filter] = torch.max(gaussians.max_radii2D[visibility_filter], radii[visibility_filter])
                 gaussians.add_densification_stats(viewspace_point_tensor, visibility_filter)
@@ -440,7 +440,7 @@ def training(dataset, opt, pipe, testing_iterations, saving_iterations, checkpoi
                     cur_thresh = get_densify_thresh(iteration)
                     size_threshold = 20 if iteration > opt.opacity_reset_interval else None
 
-                    # 计算每个高斯点的独立有界自适应门限: tau_i = tau_base / (1.0 + lambda * S_i)
+                    # 计算每个高斯点的独立有界自适应门限
                     if getattr(args, 'use_saliency_regrowth', False):
                         regrowth_lambda = getattr(args, 'regrowth_weight', 0.5)
                         bounded_saliency = torch.clamp(gaussians.max_saliency, 0.0, 1.0)
@@ -553,7 +553,7 @@ if __name__ == "__main__":
     parser.add_argument("--sf_cutoff_ratio", type=float, default=0.06, help="High-pass filter cutoff radius ratio")
     parser.add_argument("--sf_power_factor", type=float, default=1.5, help="Nonlinear sharpness factor for frequency response")
 
-    # ---------------- 单目深度约束 (通用统一配置) ----------------
+    # ---------------- 单目深度约束  ----------------
     parser.add_argument("--use_depth_loss", action='store_true', default=False)
     parser.add_argument("--depth_start_iter", type=int, default=3000, help="Start depth supervision after initial geometry is formed")
     parser.add_argument("--depth_weight", type=float, default=0.001, help="Depth loss balancing weight")
