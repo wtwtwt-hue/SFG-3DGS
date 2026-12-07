@@ -1,0 +1,35 @@
+# Python cache
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Local environments and IDE files
+.vscode/
+.idea/
+.venv/
+
+# Datasets, generated depth priors, checkpoints, and outputs
+data/
+output/
+eval/
+weights/
+*.ply
+*.pt
+*.pth
+*.ckpt
+
+# Logs and caches
+*.log
+screenshots/
+tensorboard_3d/
+
+# Native builds
+build/
+dist/
+*/build/
+*/dist/
+
+# Local viewers and legacy visualization assets
+viewers/
+SIBR_viewers/
+vis_assets/

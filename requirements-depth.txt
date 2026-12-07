@@ -1,0 +1,4 @@
+# Depth Anything V2 (Hugging Face) runtime
+transformers==4.46.3
+huggingface_hub==0.36.2
+safetensors==0.8.0
