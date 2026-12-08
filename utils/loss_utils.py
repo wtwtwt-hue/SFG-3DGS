@@ -97,9 +97,7 @@ def fast_ssim(img1, img2):
 
 
 def compute_depth_edge_mask(depth_map: torch.Tensor, threshold: float = 0.25) -> torch.Tensor:
-    """
-    检测单目深度图突变边缘 (安全归一化为 2D [H, W])
-    """
+
     d_2d = depth_map.squeeze()
     if d_2d.dim() != 2:
         return torch.zeros((1, 1), device=depth_map.device)
@@ -145,7 +143,7 @@ def compute_robust_affine_depth_loss(
 
     depth_edge = compute_depth_edge_mask(d_prior_2d, threshold=edge_threshold)
     
-    # 构造置信度掩码: 深度边缘跳变区降权 50%
+
     conf = 1.0 - 0.5 * depth_edge
     if sf_mask is not None:
         sf_m = sf_mask.squeeze()

@@ -430,7 +430,7 @@ class GaussianModel:
         padded_grad = torch.zeros((n_init_points), device="cuda")
         padded_grad[:grads.shape[0]] = torch.norm(grads, dim=-1) if grads.dim() > 1 else grads.squeeze()
         
-        # 兼容标量阈值与逐点 Tensor 阈值
+
         if isinstance(grad_threshold, torch.Tensor):
             padded_thresh = torch.zeros((n_init_points), device="cuda")
             padded_thresh[:grad_threshold.shape[0]] = grad_threshold.squeeze()
@@ -467,7 +467,7 @@ class GaussianModel:
     def densify_and_clone(self, grads, grad_threshold, scene_extent):
         grad_norm = torch.norm(grads, dim=-1) if grads.dim() > 1 else grads.squeeze()
         
-        # 兼容标量阈值与逐点 Tensor 阈值
+  
         if isinstance(grad_threshold, torch.Tensor):
             selected_pts_mask = torch.where(grad_norm >= grad_threshold.squeeze(), True, False)
         else:
@@ -491,9 +491,7 @@ class GaussianModel:
         if hasattr(self, "max_saliency") and self.max_saliency is not None and self.max_saliency.shape[0] > 0:
             self.max_saliency = torch.cat((self.max_saliency, self.max_saliency[selected_pts_mask]))
 
-    # ==========================================================================
-    # [致密化与修剪入口：支持逐高斯有界自适应门限]
-    # ==========================================================================
+
     def densify_and_prune(
         self, 
         max_grad, 
@@ -509,12 +507,12 @@ class GaussianModel:
         grads = self.xyz_gradient_accum / (self.denom + 1e-7)
         grads[grads.isnan()] = 0.0
 
-        # 执行克隆与分裂 (直接传递支持 Tensor 的 max_grad 阈值)
+  
         self.tmp_radii = radii
         self.densify_and_clone(grads, max_grad, extent)
         self.densify_and_split(grads, max_grad, extent)
 
-        # 物理几何剪枝
+   
         prune_mask = (self.get_opacity < min_opacity).squeeze()
 
         if max_screen_size:
