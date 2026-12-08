@@ -94,9 +94,7 @@ def fast_ssim(img1, img2):
     return ssim(img1, img2)
 
 
-# ==============================================================================
-# [创新点 1 (A1) & 创新点 2 (A2): 鲁棒双域深度置信度与跨尺度仿射对齐损失]
-# ==============================================================================
+
 
 def compute_depth_edge_mask(depth_map: torch.Tensor, threshold: float = 0.25) -> torch.Tensor:
     """
@@ -130,9 +128,7 @@ def compute_robust_affine_depth_loss(
     sf_mask: torch.Tensor = None, 
     edge_threshold: float = 0.25
 ) -> torch.Tensor:
-    """
-    空-频双域深度置信度加权仿射对齐损失 (A1, 包含数值溢出防护)
-    """
+
     d_rend_2d = rendered_depth.squeeze()
     d_prior_2d = depth_prior.squeeze()
 
@@ -160,7 +156,7 @@ def compute_robust_affine_depth_loss(
                 mode='bilinear', 
                 align_corners=False
             ).squeeze()
-        # 纹理高频区降权 70%
+  
         conf = conf * (1.0 - 0.7 * torch.clamp(sf_m, 0.0, 1.0))
 
     valid_mask = (d_prior_2d > 1e-4) & (d_rend_2d > 1e-4) & (conf > 0.05)
@@ -172,7 +168,7 @@ def compute_robust_affine_depth_loss(
     w = conf[valid_mask]
     w_sum = w.sum() + 1e-7
 
-    # 加权最小二乘求解尺度 alpha 与位移 beta (增加数值安全钳位)
+
     with torch.no_grad():
         mean_rend = (w * d_rend).sum() / w_sum
         mean_gt = (w * d_gt).sum() / w_sum
@@ -196,9 +192,7 @@ def compute_multiscale_depth_loss(
     scales: list = [1.0, 0.5, 0.25],
     edge_threshold: float = 0.25
 ) -> torch.Tensor:
-    """
-    多尺度深度几何约束 (A2)
-    """
+
     d_rend_2d = rendered_depth.squeeze()
     d_pseu_2d = pseudo_depth.squeeze()
     if d_rend_2d.dim() != 2 or d_pseu_2d.dim() != 2:

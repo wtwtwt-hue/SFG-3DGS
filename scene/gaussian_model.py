@@ -527,9 +527,7 @@ class GaussianModel:
 
         torch.cuda.empty_cache()
 
-    # ==========================================================================
-    # [尺度感知球谐正则：仅对大尺寸低显著度高斯施加约束]
-    # ==========================================================================
+
     def compute_sh_regularization_loss_with_mask(self, lambda_sh_reg: float, target_mask: torch.Tensor) -> torch.Tensor:
         if self.active_sh_degree == 0 or lambda_sh_reg <= 0 or target_mask is None or target_mask.sum() == 0:
             return torch.tensor(0.0, device=self.get_xyz.device)
@@ -545,7 +543,6 @@ class GaussianModel:
             decay_mask = target_mask.float().unsqueeze(-1).unsqueeze(-1)
             self._features_rest.grad.data.mul_(1.0 - grad_decay * decay_mask)
 
-    # 兼容内置接口
     def compute_sh_regularization_loss(self, lambda_sh_reg: float = 0.00005, saliency_thresh: float = 0.2) -> torch.Tensor:
         if self.active_sh_degree == 0 or lambda_sh_reg <= 0:
             return torch.tensor(0.0, device=self.get_xyz.device)

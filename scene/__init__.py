@@ -40,7 +40,7 @@ class Scene:
         self.train_cameras = {}
         self.test_cameras = {}
 
-        # 安全获取可能缺失的新增参数，兼顾官方模型与魔改模型
+
         depths = getattr(args, "depths", "")
         train_test_exp = getattr(args, "train_test_exp", False)
 
@@ -83,7 +83,7 @@ class Scene:
                                     "point_cloud",
                                     "iteration_" + str(self.loaded_iter),
                                     "point_cloud.ply")
-            # 兼容官方 load_ply 签名（官方原版只收 1 个参数，扩展版收 2 个参数）
+   
             try:
                 self.gaussians.load_ply(ply_path, train_test_exp)
             except TypeError:
